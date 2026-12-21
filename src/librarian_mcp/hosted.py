@@ -57,7 +57,9 @@ _request_log: dict[str, list[float]] = defaultdict(list)
 class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Any) -> Response:
         forwarded = request.headers.get("x-forwarded-for", "")
-        client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+        client_ip = (
+            forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+        )
         now = time.time()
         window = _request_log[client_ip]
         cutoff = now - 60.0
@@ -81,7 +83,9 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         elapsed = time.time() - start
         forwarded = request.headers.get("x-forwarded-for", "")
-        real_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+        real_ip = (
+            forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+        )
         logger.info(json.dumps({
             "path": str(request.url.path),
             "method": request.method,
