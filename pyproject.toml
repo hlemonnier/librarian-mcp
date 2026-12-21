@@ -27,7 +27,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "mcp>=1.6.0",
+    "mcp>=1.26,<2",  # FastMCP is bundled with the 1.x SDK.
 ]
 
 [project.optional-dependencies]

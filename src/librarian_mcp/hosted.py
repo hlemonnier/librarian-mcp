@@ -24,15 +24,16 @@ import logging
 import os
 import time
 from collections import defaultdict
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Optional
 
 from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.server import TransportSecuritySettings
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
@@ -55,7 +56,7 @@ _request_log: dict[str, list[float]] = defaultdict(list)
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: Any) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         forwarded = request.headers.get("x-forwarded-for", "")
         client_ip = (
             forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
@@ -78,7 +79,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 # ─── Referrer/UA logging middleware ───────────────────────────────────────────
 
 class RequestLogMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: Any) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         start = time.time()
         response = await call_next(request)
         elapsed = time.time() - start
@@ -288,7 +289,7 @@ mcp_app = hosted_mcp.streamable_http_app()
 
 
 @asynccontextmanager
-async def lifespan(app):
+async def lifespan(app: Starlette) -> AsyncIterator[None]:
     async with hosted_mcp.session_manager.run():
         yield
 
