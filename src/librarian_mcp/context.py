@@ -33,7 +33,7 @@ for _candidate in _PRELOAD_DIR_CANDIDATES:
 # ─── Intent-to-file mapping ──────────────────────────────────────────────────
 
 # Priority tiers (highest first) — used for truncation decisions.
-PRIORITY_BASE = 0       # r9v2_base.md — never truncated
+PRIORITY_BASE = 0       # r9v2_base.md — truncated last
 PRIORITY_CANONICAL = 1  # canonical/*
 PRIORITY_INTENT = 2     # intent-matched files
 PRIORITY_OTHER = 3      # anything leftover in a union
@@ -200,44 +200,42 @@ def build_packet(
             entries.append({
                 "path": rel_path,
                 "text": text,
-                "tokens": estimate_tokens(text),
                 "priority": _file_priority(f, pdir),
             })
 
-    total_tokens = sum(e["tokens"] for e in entries)
-    truncation_note: str | None = None
+    # Count the actual packet, including the separators between files.
+    max_tokens = max(0, max_tokens)
+    separator = "\n\n---\n\n"
+    packet = separator.join(e["text"] for e in entries)
+    removed: list[str] = []
+    notes: list[str] = []
+    while len(entries) > 1 and estimate_tokens(packet) > max_tokens:
+        candidate = max(entries, key=lambda e: e["priority"])
+        entries.remove(candidate)
+        removed.append(candidate["path"])
+        packet = separator.join(e["text"] for e in entries)
 
-    if total_tokens > max_tokens:
-        # Truncate lowest-priority files first (highest priority number)
-        entries_by_priority = sorted(entries, key=lambda e: -e["priority"])
-        truncated_files: list[str] = []
+    if removed:
+        notes.append(f"Truncated to fit {max_tokens} token budget. Removed: {', '.join(removed)}")
 
-        while total_tokens > max_tokens and entries_by_priority:
-            candidate = entries_by_priority[0]
-            if candidate["priority"] == PRIORITY_BASE and len(entries) > 1:
-                break  # never truncate the base if other files remain
-            entries_by_priority.pop(0)
-            entries.remove(candidate)
-            total_tokens -= candidate["tokens"]
-            truncated_files.append(candidate["path"])
+    # Preserve a prefix of the highest-priority file. A fixed characters-per-token
+    # estimate cannot guarantee a fit when the optional tokenizer is installed.
+    if entries and (max_tokens == 0 or estimate_tokens(packet) > max_tokens):
+        low, high = 0, len(packet) if max_tokens else 0
+        while low < high:
+            mid = (low + high + 1) // 2
+            if estimate_tokens(packet[:mid]) <= max_tokens:
+                low = mid
+            else:
+                high = mid - 1
+        packet = packet[:low]
+        notes.append(f"Partially truncated: {entries[0]['path']}.")
+        if not packet:
+            entries.clear()
 
-        if truncated_files:
-            truncation_note = f"Truncated to fit {max_tokens} token budget. Removed: {', '.join(truncated_files)}"
-
-    # If still over budget after removing files, hard-truncate the last entry
-    if total_tokens > max_tokens and entries:
-        overshoot = total_tokens - max_tokens
-        last = entries[-1]
-        chars_to_cut = overshoot * 4  # rough reverse of token estimate
-        last["text"] = last["text"][:-chars_to_cut] if chars_to_cut < len(last["text"]) else ""
-        last["tokens"] = estimate_tokens(last["text"])
-        total_tokens = sum(e["tokens"] for e in entries)
-        note_suffix = f" Partially truncated: {last['path']}."
-        truncation_note = (truncation_note or "") + note_suffix
-
-    packet = "\n\n---\n\n".join(e["text"] for e in entries)
     sections = [e["path"] for e in entries]
     final_tokens = estimate_tokens(packet)
+    truncation_note = " ".join(notes) or None
 
     return {
         "packet": packet,

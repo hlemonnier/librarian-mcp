@@ -2,139 +2,96 @@
 
 ## Prerequisites
 
-- Python 3.10 or later
-- An MCP-capable AI client (Claude Code, Cursor, Continue, Zed, etc.)
+Use Python 3.10+ and a client that supports local MCP servers.
 
 ## Installation
 
 ### From source (recommended during alpha)
 
-```bash
-git clone https://github.com/liana-banyan/librarian-mcp.git
-cd librarian-mcp
-pip install -e .
-```
+Install [this fork from source](../README.md#install). An MCP client starts the executable and sends messages over standard input. Running the executable in a terminal by itself will wait for input.
 
-### From PyPI (coming soon)
+<a name="from-pypi-coming-soon"></a>
 
-```bash
-pip install librarian-mcp
-```
+### Package releases
+
+The [upstream installation notes](https://github.com/hlemonnier/librarian-mcp/blob/510685b43e5f59a9262e6cae6bcfda21899229c6/docs/getting-started.md#from-pypi-coming-soon) describe its packaging plans. To get this fork’s changes, use the source checkout above.
 
 ## Quick Start
 
 ### 1. Create a canonical source file
 
-At the root of your project, create one of these files:
-
-**`CANONICAL.md`** (simplest):
-
-```markdown
-# Project Canonical Values
-
-- API base URL: https://api.example.com/v2
-- Default timeout: 30 seconds
-- Max retries: 3
-- Auth method: Bearer token (JWT)
-- Database: PostgreSQL 16
-- Deploy target: AWS us-east-1
-```
-
-**`canonical_values.yaml`** (structured):
-
-```yaml
-project_name: My App
-api:
-  base_url: https://api.example.com/v2
-  timeout_seconds: 30
-  max_retries: 3
-auth:
-  method: bearer_jwt
-  token_expiry_minutes: 60
-database:
-  engine: postgresql
-  version: "16"
-deploy:
-  provider: aws
-  region: us-east-1
-```
+For a document comparison, keep the original text in one file and save your revision in another. The example below can also run without those files. It uses the small collection of documents included with the server.
 
 ### 2. Connect to your AI client
 
-#### Claude Code
+#### Find the command
+
+From the repository root with the virtual environment active, print the full path.
 
 ```bash
-claude mcp add librarian -- python -m librarian_mcp
+python -c 'import shutil; print(shutil.which("librarian-mcp"))'
+```
+
+Use that path in the client’s stdio server settings.
+
+#### Claude Code
+
+With the environment active, register the executable by its full path.
+
+```bash
+claude mcp add librarian -- "$(command -v librarian-mcp)"
 ```
 
 #### Cursor
 
-Add to your MCP configuration (`~/.cursor/mcp.json`):
+Use the following `mcpServers` entry, replacing the example path with the one printed above.
 
 ```json
 {
   "mcpServers": {
     "librarian": {
-      "command": "python",
-      "args": ["-m", "librarian_mcp"]
+      "command": "/absolute/path/to/librarian-mcp/.venv/bin/librarian-mcp",
+      "args": []
     }
   }
 }
 ```
 
+On Windows the executable is under `.venv/Scripts/`. Specify the executable directly so the client uses the same environment as the terminal.
+
 #### Continue (VSCode / JetBrains)
 
-Add to your Continue configuration:
+Create a local stdio server named `librarian` in your client configuration. Set the command to the absolute path above and leave the argument list empty.
+
+## 3. Use the tools
+
+Ask the client to list tools. You should see [five tools](../README.md#what-it-does). Call `librarian_context` with the following arguments.
 
 ```json
-{
-  "experimental": {
-    "modelContextProtocolServers": [
-      {
-        "transport": {
-          "type": "stdio",
-          "command": "python",
-          "args": ["-m", "librarian_mcp"]
-        }
-      }
-    ]
-  }
-}
+{"intent": "benchmark", "max_tokens": 50}
 ```
 
-### 3. Use the tools
+The response should include a short `packet`, `r9v2_base.md` under `sections_included` and a `truncation_note`. A packet uses the [bundled preload](../preload/) selected by intent. The tool does not read a project’s working directory to build this packet.
 
-Once connected, the AI client will have access to two tools:
-
-- **`librarian_context`** — Call with your project root to load canonical values into the session.
-- **`prose_provenance`** — Call with two file paths (canonical and candidate) to detect drift.
+For a document comparison, use `prose_provenance` with `canonical_path` and `candidate_path` pointing to two readable local text files. Set `keystones` or `canonical_numbers` to a JSON-encoded list of strings to check specific wording or figures.
 
 ## Optional Dependencies
 
+Context queries and benchmark measurements use local files under `~/.librarian-mcp/`. The sharing preference is off by default and this version has no upload endpoint. Install `python -m pip install -e ".[tokens]"` from this checkout for tokenizer-based counts. The first tokenizer run may download encoding data.
+
+## Troubleshooting
+
+If the server does not appear, verify the executable path and restart the client. To test the protocol without configuring a client, install the development dependencies and run the test below from the checkout.
+
 ```bash
-# For Opus-grader semantic review (v0.2.0)
-pip install "librarian-mcp[opus]"
-
-# For YAML canonical files
-pip install "librarian-mcp[yaml]"
-
-# Everything
-pip install "librarian-mcp[all]"
+python -m pip install -e ".[dev]"
+python -m pytest -q tests/test_stdio_budget.py
 ```
 
 ## What's Next
 
-- **v0.2.0**: Full R9 memory-packet architecture with priority-ordered, per-query re-ranked canonical context. YAML parsing for structured canonical files. Opus-grader semantic drift analysis.
-- **v0.3.0**: Code refactor provenance (not just prose). Multi-repo context for teams.
-
-See [the roadmap](https://github.com/liana-banyan/librarian-mcp/issues) for the full plan.
-
-## Troubleshooting
-
-**"No canonical source files found"**: Make sure you have a `CANONICAL.md`, `canonical_values.yaml`, or `.cursor/rules/*.mdc` file at the root of the project you're passing as `project_root`.
-
-**MCP connection errors**: Ensure `python -m librarian_mcp` runs without errors from the command line first. The MCP SDK must be installed (`pip install mcp`).
+Try the [document comparison and measurement tools](../README.md#what-it-does), or read the [contribution guide](../BUILDING_TOGETHER.md).
 
 ## License
 
-AGPL-3.0. Free forever for nonprofits under the Pledged Commons tier. Commercial licensing available at enterprise@liana-banyan.com.
+See the [AGPL license](../LICENSE) included with this checkout.

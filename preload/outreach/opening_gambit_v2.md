@@ -24,7 +24,7 @@
 
 ## Social Media Schedule (7-Day Stagger Pattern)
 
-v1 schedule preserved — structurally sound per [project_preface_burst_dispatch.md](../../.claude/projects/C--Users-Administrator-Documents/memory/project_preface_burst_dispatch.md). Minor clarifications in v2:
+v1 schedule preserved — structurally sound per `project_preface_burst_dispatch.md` (upstream working note). Minor clarifications in v2:
 
 | Day | Content Type | Posts | Purpose |
 |---|---|---|---|
