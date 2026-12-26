@@ -10,7 +10,7 @@ You want to use the Librarian in your own project AND contribute back upstream. 
 
 ## Running it yourself
 
-This guide comes from [Liana Banyan’s upstream project](https://github.com/liana-banyan/librarian-mcp). To use this fork, follow its [source installation instructions](README.md#run-this-fork).
+This guide comes from [Liana Banyan’s upstream project](https://github.com/liana-banyan/librarian-mcp). To use this fork, follow its [source installation instructions](README.md#install).
 
 ```bash
 # Install this checkout in the active environment
