@@ -10,9 +10,11 @@ You want to use the Librarian in your own project AND contribute back upstream. 
 
 ## Running it yourself
 
+This guide comes from [Liana Banyan’s upstream project](https://github.com/liana-banyan/librarian-mcp). To use this fork, follow its [source installation instructions](README.md#run-this-fork).
+
 ```bash
-# Install from PyPI
-pip install librarian-mcp
+# Install this checkout in the active environment
+python -m pip install -e .
 
 # Start the MCP server (stdio transport, works with Claude Code / Cursor / Continue)
 python -m librarian_mcp
@@ -42,7 +44,7 @@ claude mcp add librarian python -m librarian_mcp
 }
 ```
 
-**Continue (VSCode / JetBrains):** See [docs/continue-integration.md](docs/continue-integration.md).
+**Continue (VSCode / JetBrains):** See the [stdio connection guide](docs/getting-started.md#find-the-command).
 
 ## Adding your own preload
 

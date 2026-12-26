@@ -1,140 +1,51 @@
-# Getting Started with Librarian MCP
+# Connect Librarian MCP
 
-## Prerequisites
+Install [this fork from source](../README.md#run-this-fork). An MCP client starts the executable and sends messages over standard input. Running the executable in a terminal by itself will wait for input.
 
-- Python 3.10 or later
-- An MCP-capable AI client (Claude Code, Cursor, Continue, Zed, etc.)
+## Find the command
 
-## Installation
-
-### From source (recommended during alpha)
+From the repository root with the virtual environment active, print the full path.
 
 ```bash
-git clone https://github.com/liana-banyan/librarian-mcp.git
-cd librarian-mcp
-pip install -e .
+python -c 'import shutil; print(shutil.which("librarian-mcp"))'
 ```
 
-### From PyPI (coming soon)
-
-```bash
-pip install librarian-mcp
-```
-
-## Quick Start
-
-### 1. Create a canonical source file
-
-At the root of your project, create one of these files:
-
-**`CANONICAL.md`** (simplest):
-
-```markdown
-# Project Canonical Values
-
-- API base URL: https://api.example.com/v2
-- Default timeout: 30 seconds
-- Max retries: 3
-- Auth method: Bearer token (JWT)
-- Database: PostgreSQL 16
-- Deploy target: AWS us-east-1
-```
-
-**`canonical_values.yaml`** (structured):
-
-```yaml
-project_name: My App
-api:
-  base_url: https://api.example.com/v2
-  timeout_seconds: 30
-  max_retries: 3
-auth:
-  method: bearer_jwt
-  token_expiry_minutes: 60
-database:
-  engine: postgresql
-  version: "16"
-deploy:
-  provider: aws
-  region: us-east-1
-```
-
-### 2. Connect to your AI client
-
-#### Claude Code
-
-```bash
-claude mcp add librarian -- python -m librarian_mcp
-```
-
-#### Cursor
-
-Add to your MCP configuration (`~/.cursor/mcp.json`):
+Use that path in the client’s stdio server settings. This is an example for clients with an `mcpServers` configuration.
 
 ```json
 {
   "mcpServers": {
     "librarian": {
-      "command": "python",
-      "args": ["-m", "librarian_mcp"]
+      "command": "/absolute/path/to/librarian-mcp/.venv/bin/librarian-mcp",
+      "args": []
     }
   }
 }
 ```
 
-#### Continue (VSCode / JetBrains)
+On Windows the executable is under `.venv/Scripts/`. Specify the executable directly so the client uses the same environment as the terminal.
 
-Add to your Continue configuration:
+## Try a request
+
+Ask the client to list tools. You should see [five tools](../README.md#tools). Call `librarian_context` with the following arguments.
 
 ```json
-{
-  "experimental": {
-    "modelContextProtocolServers": [
-      {
-        "transport": {
-          "type": "stdio",
-          "command": "python",
-          "args": ["-m", "librarian_mcp"]
-        }
-      }
-    ]
-  }
-}
+{"intent": "benchmark", "max_tokens": 50}
 ```
 
-### 3. Use the tools
+The response should include a short `packet`, `r9v2_base.md` under `sections_included` and a `truncation_note`. A packet uses the [bundled preload](../preload/) selected by intent. The tool does not read a project’s working directory to build this packet.
 
-Once connected, the AI client will have access to two tools:
+For a document comparison, use `prose_provenance` with `canonical_path` and `candidate_path` pointing to two readable local text files. Set `keystones` or `canonical_numbers` to a JSON-encoded list of strings to check specific wording or figures.
 
-- **`librarian_context`** — Call with your project root to load canonical values into the session.
-- **`prose_provenance`** — Call with two file paths (canonical and candidate) to detect drift.
+## Storage and optional features
 
-## Optional Dependencies
+Context queries and benchmark measurements use local files under `~/.librarian-mcp/`. The sharing preference is off by default and this version has no upload endpoint. Install `python -m pip install -e ".[tokens]"` from this checkout for tokenizer-based counts. The first tokenizer run may download encoding data.
+
+## Check the connection
+
+If the server does not appear, verify the executable path and restart the client. To test the protocol without configuring a client, install the development dependencies and run the test below from the checkout.
 
 ```bash
-# For Opus-grader semantic review (v0.2.0)
-pip install "librarian-mcp[opus]"
-
-# For YAML canonical files
-pip install "librarian-mcp[yaml]"
-
-# Everything
-pip install "librarian-mcp[all]"
+python -m pip install -e ".[dev]"
+python -m pytest -q tests/test_stdio_budget.py
 ```
-
-## What's Next
-
-- **v0.2.0**: Full R9 memory-packet architecture with priority-ordered, per-query re-ranked canonical context. YAML parsing for structured canonical files. Opus-grader semantic drift analysis.
-- **v0.3.0**: Code refactor provenance (not just prose). Multi-repo context for teams.
-
-See [the roadmap](https://github.com/liana-banyan/librarian-mcp/issues) for the full plan.
-
-## Troubleshooting
-
-**"No canonical source files found"**: Make sure you have a `CANONICAL.md`, `canonical_values.yaml`, or `.cursor/rules/*.mdc` file at the root of the project you're passing as `project_root`.
-
-**MCP connection errors**: Ensure `python -m librarian_mcp` runs without errors from the command line first. The MCP SDK must be installed (`pip install mcp`).
-
-## License
-
-AGPL-3.0. Free forever for nonprofits under the Pledged Commons tier. Commercial licensing available at enterprise@liana-banyan.com.
