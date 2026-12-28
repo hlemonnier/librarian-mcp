@@ -73,7 +73,18 @@ Ask the client to list tools. You should see [five tools](../README.md#what-it-d
 
 The response should include a short `packet`, `r9v2_base.md` under `sections_included` and a `truncation_note`. A packet uses the [bundled preload](../preload/) selected by intent. The tool does not read a project’s working directory to build this packet.
 
-For a document comparison, use `prose_provenance` with `canonical_path` and `candidate_path` pointing to two readable local text files. Set `keystones` or `canonical_numbers` to a JSON-encoded list of strings to check specific wording or figures.
+To compare two local text files, call `prose_provenance` with paths the server can read. For example, save “Annual report. Observed 12 sites and 2,267 visits.” in `old.md` and “Annual study. Observed 120 sites and 2,267 visits.” in `new.md`. Replace the paths below with the full paths to those files.
+
+```json
+{
+  "canonical_path": "/path/to/old.md",
+  "candidate_path": "/path/to/new.md",
+  "keystones": ["Annual", "report"],
+  "canonical_numbers": [12, "2,267"]
+}
+```
+
+Look for `report` in `keystones_missing` and `12` in `canonical_numbers_missing`. The comparison keeps `Annual` and `2,267`. It only checks terms present in the original file. Use strings to preserve formatting such as `2,267` or `5%`. Clients that send JSON-encoded lists as strings also work.
 
 ## Optional Dependencies
 

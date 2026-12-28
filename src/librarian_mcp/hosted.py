@@ -27,7 +27,7 @@ from collections import defaultdict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
@@ -40,6 +40,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from librarian_mcp.context import build_packet, log_context_query
+from librarian_mcp.provenance import prose_provenance
 
 logger = logging.getLogger("librarian-hosted")
 logging.basicConfig(
@@ -140,116 +141,7 @@ def librarian_context(
     return result
 
 
-def _load_text(path: str) -> str | None:
-    p = Path(path)
-    if not p.exists():
-        return None
-    try:
-        return p.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None
-
-
-def _extract_sections(text: str) -> list[str]:
-    return [line.strip() for line in text.splitlines() if line.strip().startswith("#")]
-
-
-def _find_missing_phrases(canonical: str, candidate: str, phrases: list[str]) -> tuple[list[str], list[str]]:
-    missing, preserved = [], []
-    canonical_lower, candidate_lower = canonical.lower(), candidate.lower()
-    for phrase in phrases:
-        pl = phrase.lower()
-        if pl in canonical_lower and pl not in candidate_lower:
-            missing.append(phrase)
-        elif pl in canonical_lower:
-            preserved.append(phrase)
-    return missing, preserved
-
-
-def _count_paragraphs(text: str) -> int:
-    return len([p.strip() for p in text.split("\n\n") if p.strip()])
-
-
-def _verdict_from_score(score: int) -> str:
-    if score == 0:
-        return "clean"
-    if score < 5:
-        return "minor"
-    if score < 15:
-        return "significant"
-    return "severe"
-
-
-@hosted_mcp.tool()
-def prose_provenance(
-    canonical_path: Annotated[str, "Path to the canonical (original/golden) version of the document"],
-    candidate_path: Annotated[str, "Path to the candidate (new/revised) version to check against canonical"],
-    doc_type: Annotated[str, "Document type: letter | scaffold | proposal | tribute | generic"] = "generic",
-    keystones: Annotated[Optional[str], "JSON array of keystone phrases to check"] = None,
-    canonical_numbers: Annotated[Optional[str], "JSON array of canonical numbers/values to verify"] = None,
-) -> dict[str, Any]:
-    """Deterministic drift detection between two versions of any document."""
-    canonical_text = _load_text(canonical_path)
-    if canonical_text is None:
-        return {"error": f"Cannot read canonical file: {canonical_path}"}
-    candidate_text = _load_text(candidate_path)
-    if candidate_text is None:
-        return {"error": f"Cannot read candidate file: {candidate_path}"}
-
-    drift_score = 0
-    ks_phrases: list[str] = []
-    if keystones:
-        try:
-            ks_phrases = json.loads(keystones)
-        except json.JSONDecodeError:
-            ks_phrases = [k.strip() for k in keystones.split(",") if k.strip()]
-
-    cn_values: list[str] = []
-    if canonical_numbers:
-        try:
-            cn_values = json.loads(canonical_numbers)
-        except json.JSONDecodeError:
-            cn_values = [n.strip() for n in canonical_numbers.split(",") if n.strip()]
-
-    ks_missing, ks_preserved = _find_missing_phrases(canonical_text, candidate_text, ks_phrases)
-    drift_score += len(ks_missing) * 3
-    cn_missing, cn_preserved = _find_missing_phrases(canonical_text, candidate_text, cn_values)
-    drift_score += len(cn_missing) * 2
-
-    canon_sections = _extract_sections(canonical_text)
-    cand_sections = _extract_sections(candidate_text)
-    sections_added = [s for s in cand_sections if s not in canon_sections]
-    sections_removed = [s for s in canon_sections if s not in cand_sections]
-    drift_score += len(sections_removed) * 2 + len(sections_added)
-
-    canon_paras = _count_paragraphs(canonical_text)
-    cand_paras = _count_paragraphs(candidate_text)
-    para_delta = cand_paras - canon_paras
-    if abs(para_delta) > 5:
-        drift_score += abs(para_delta) // 3
-
-    len_ratio = len(candidate_text) / max(len(canonical_text), 1)
-    if len_ratio < 0.5 or len_ratio > 2.0:
-        drift_score += 5
-
-    return {
-        "canonical_path": canonical_path,
-        "candidate_path": candidate_path,
-        "doc_type": doc_type,
-        "drift_score": drift_score,
-        "verdict": _verdict_from_score(drift_score),
-        "keystones_missing": ks_missing,
-        "keystones_preserved": ks_preserved,
-        "canonical_numbers_missing": cn_missing,
-        "canonical_numbers_preserved": cn_preserved,
-        "sections_added": sections_added,
-        "sections_removed": sections_removed,
-        "paragraph_count_canonical": canon_paras,
-        "paragraph_count_candidate": cand_paras,
-        "paragraph_delta": para_delta,
-        "length_ratio": round(len_ratio, 3),
-        "version": "v0.2.0",
-    }
+hosted_mcp.add_tool(prose_provenance)
 
 
 # ─── REST API for the web playground ──────────────────────────────────────────
